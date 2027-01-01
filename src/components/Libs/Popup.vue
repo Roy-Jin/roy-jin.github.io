@@ -1,42 +1,56 @@
 <template>
     <Teleport to="body">
-        <div v-if="isVisible" class="v-popup-wrapper" :class="{ 'v-popup--active': isActive }">
-            <div class="v-popup-overlay" @click="onOverlayClick" />
-            <div class="v-popup" :class="[`v-popup--${position}`, { 'v-popup--round': round }]"
-                :style="{ height: position === 'center' ? '90%' : undefined, overflow: position === 'center' ? 'hidden' : undefined }"
-                @click.stop>
-                <button v-if="closeable" class="v-popup__close" @click="close" @pointerdown.stop"
-                    :target-title="t('tips.close')">
-                    <XIcon scale="20" />
-                </button>
-                <slot />
+        <Transition name="popup">
+            <div v-if="show" class="popup-root">
+                <div class="popup-overlay" @click="onOverlayClick" />
+                <div ref="panelRef" class="popup-panel" :data-position="resolvedPosition" :style="panelStyle"
+                    role="dialog" aria-modal="true" :aria-label="ariaLabel || undefined" tabindex="-1"
+                    @click.stop>
+                    <div v-if="resolvedPosition === 'bottom'" class="popup-handle" aria-hidden="true"
+                        @pointerdown="onHandlePointerDown" @pointermove="onHandlePointerMove"
+                        @pointerup="onHandlePointerUp" @pointercancel="onHandlePointerUp">
+                        <span class="popup-handle-bar"></span>
+                    </div>
+                    <GlassIconButton v-if="closeable" class="popup-close" :label="t('tips.close')"
+                        :title="t('tips.close')" size="sm" @click="close">
+                        <XIcon :size="18" />
+                    </GlassIconButton>
+                    <div class="popup-slot">
+                        <slot />
+                    </div>
+                </div>
             </div>
-        </div>
+        </Transition>
     </Teleport>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick, onUnmounted } from 'vue';
-import { pushEscHandler, popEscHandler } from '@/utils';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { XIcon } from '@lucide/vue';
+import { GlassIconButton } from '@/components/Libs';
+import { useGlassSurface } from '@/composables/useGlass';
+import { useModalBehavior } from '@/composables/useModal';
+import { GLASS_CRYSTAL_PANEL } from '@/lib/glass/presets';
 
 const { t } = useI18n();
 
 const props = withDefaults(defineProps<{
     show?: boolean;
-    position?: 'bottom' | 'top' | 'center';
+    position?: 'bottom' | 'top' | 'center' | 'auto';
     round?: boolean;
     closeable?: boolean;
     lockScroll?: boolean;
     closeOnClickOverlay?: boolean;
+    ariaLabel?: string;
 }>(), {
     show: false,
-    position: 'bottom',
-    round: false,
+    position: 'auto',
+    round: true,
     closeable: false,
     lockScroll: true,
     closeOnClickOverlay: true,
+    ariaLabel: '',
 });
 
 const emit = defineEmits<{
@@ -44,156 +58,253 @@ const emit = defineEmits<{
     'close': [];
 }>();
 
-const isVisible = ref(false);
-const isActive = ref(false);
+const panelRef = ref<HTMLDivElement | null>(null);
+const mobileQuery = window.matchMedia('(max-width: 768px)');
+const isMobile = ref(mobileQuery.matches);
 
-watch(() => props.show, async (val) => {
-    if (val) {
-        isVisible.value = true;
-        await nextTick();
-        requestAnimationFrame(() => {
-            isActive.value = true;
-        });
-        if (props.lockScroll) {
-            document.body.style.overflow = 'hidden';
-        }
-        pushEscHandler(close);
-    } else {
-        isActive.value = false;
-        popEscHandler();
-        setTimeout(() => {
-            isVisible.value = false;
-            if (props.lockScroll) {
-                document.body.style.overflow = '';
-            }
-        }, 200);
-    }
+const resolvedPosition = computed(() => {
+    if (props.position === 'auto') return isMobile.value ? 'bottom' : 'center';
+    return props.position;
 });
 
-onUnmounted(() => {
-    popEscHandler();
-    document.body.style.overflow = '';
-});
-
-const onOverlayClick = () => {
-    if (props.closeOnClickOverlay) {
-        close();
-    }
+const onMediaChange = () => {
+    isMobile.value = mobileQuery.matches;
 };
+
+const panelGlass = useGlassSurface(panelRef, GLASS_CRYSTAL_PANEL);
 
 const close = () => {
     emit('update:show', false);
     emit('close');
 };
+
+const onOverlayClick = () => {
+    if (props.closeOnClickOverlay) close();
+};
+
+useModalBehavior(() => props.show, panelRef, close, {
+    lockScroll: props.lockScroll,
+    initialFocus: (root) => root.querySelector<HTMLElement>('.popup-close') ?? root,
+});
+
+// 移动端底部抽屉下滑关闭
+const dragY = ref(0);
+const dragging = ref(false);
+let dragPointerId = -1;
+let dragStartY = 0;
+let dragLastY = 0;
+let dragLastTime = 0;
+let dragVelocity = 0;
+let dragMoved = false;
+let refreshFrame = 0;
+
+const panelStyle = computed<Record<string, string> | undefined>(() => {
+    if (dragY.value <= 0) return undefined;
+    return {
+        transform: `translateY(${dragY.value}px)`,
+        ...(dragging.value ? { transition: 'none' } : {}),
+    };
+});
+
+const refreshPanel = () => {
+    if (refreshFrame) return;
+    refreshFrame = requestAnimationFrame(() => {
+        refreshFrame = 0;
+        panelGlass.handle?.refresh();
+    });
+};
+
+const onHandlePointerDown = (e: PointerEvent) => {
+    if (resolvedPosition.value !== 'bottom' || e.button !== 0) return;
+    dragging.value = true;
+    dragPointerId = e.pointerId;
+    dragStartY = e.clientY;
+    dragLastY = e.clientY;
+    dragLastTime = performance.now();
+    dragVelocity = 0;
+    dragMoved = false;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+};
+
+const onHandlePointerMove = (e: PointerEvent) => {
+    if (!dragging.value || e.pointerId !== dragPointerId) return;
+    const now = performance.now();
+    dragVelocity = (e.clientY - dragLastY) / Math.max(1, now - dragLastTime);
+    dragLastY = e.clientY;
+    dragLastTime = now;
+    const delta = e.clientY - dragStartY;
+    if (delta > 4) dragMoved = true;
+    dragY.value = Math.max(0, delta);
+    refreshPanel();
+};
+
+const onHandlePointerUp = (e: PointerEvent) => {
+    if (!dragging.value || e.pointerId !== dragPointerId) return;
+    dragging.value = false;
+    dragPointerId = -1;
+    const handle = e.currentTarget as HTMLElement | null;
+    if (handle?.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+    const shouldClose = e.type !== 'pointercancel' && dragMoved && (dragY.value > 120 || dragVelocity > 0.6);
+    dragY.value = 0;
+    if (shouldClose) close();
+    else refreshPanel();
+};
+
+onMounted(() => {
+    mobileQuery.addEventListener('change', onMediaChange);
+});
+
+onBeforeUnmount(() => {
+    mobileQuery.removeEventListener('change', onMediaChange);
+    if (refreshFrame) cancelAnimationFrame(refreshFrame);
+});
 </script>
 
 <style scoped>
-.v-popup-wrapper {
+.popup-root {
     position: fixed;
     inset: 0;
-    z-index: 2000;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-}
-
-.v-popup-overlay {
-    position: absolute;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: var(--filter-blur, blur(20px));
-    will-change: opacity;
-    transform: translateZ(0);
-    opacity: 0;
-    transition: opacity 0.2s ease-in-out;
-}
-
-.v-popup--active .v-popup-overlay {
-    opacity: 1;
-}
-
-.v-popup {
-    position: relative;
-    background: var(--main-bg, #fff);
-    box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.12);
-    width: 100%;
-    height: 90%;
-    display: flex;
-    flex-direction: column;
-    z-index: 1;
-    will-change: transform;
-}
-
-.v-popup--round {
-    border-radius: 16px 16px 0 0;
-}
-
-.v-popup--center {
-    border-radius: 16px;
-    max-width: 85%;
-    width: auto;
-    min-width: 280px;
-    max-height: 90%;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-}
-
-.v-popup--center.v-popup--round {
-    border-radius: 16px;
-}
-
-.v-popup--top {
-    align-self: flex-start;
-    border-radius: 0 0 16px 16px;
-}
-
-.v-popup--top.v-popup--round {
-    border-radius: 0 0 16px 16px;
-}
-
-.v-popup--bottom {
-    --popup-transform: translateY(100%);
-}
-
-.v-popup--top {
-    --popup-transform: translateY(-100%);
-}
-
-.v-popup--center {
-    --popup-transform: scale(0.85);
-}
-
-.v-popup {
-    transform: var(--popup-transform);
-    transition: transform 0.2s ease-in-out;
-}
-
-.v-popup--active .v-popup {
-    transform: none;
-}
-
-.v-popup__close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 32px;
-    height: 32px;
+    z-index: var(--z-popup, 2000);
     display: flex;
     align-items: center;
     justify-content: center;
-    border: none;
-    background: color-mix(in srgb, var(--text-color) 8%, transparent);
-    border-radius: 50%;
+}
+
+.popup-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgb(10 12 18 / 38%);
+}
+
+.popup-panel {
+    position: relative;
+    z-index: 1;
+    width: min(72rem, calc(100vw - 4rem));
+    height: min(86dvh, 900px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 28px;
+    overflow: hidden;
     color: var(--text-color);
+    outline: none;
+    transition: transform 0.35s var(--glass-ease-glass), opacity 0.3s ease;
+    will-change: transform, opacity;
+    /* 运行库挂载前的回退外观 */
+    background: color-mix(in srgb, var(--main-bg) 76%, transparent);
+    backdrop-filter: var(--filter-blur);
+}
+
+.popup-panel.qg-host {
+    background: transparent;
+    backdrop-filter: none;
+}
+
+.popup-panel:focus {
+    outline: none;
+}
+
+.popup-panel[data-position="bottom"] {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: 92dvh;
+    border-radius: 28px 28px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.popup-panel[data-position="top"] {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: none;
+    height: min(86dvh, 900px);
+    border-radius: 0 0 28px 28px;
+}
+
+.popup-handle {
+    flex-shrink: 0;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+
+    &:active {
+        cursor: grabbing;
+    }
+}
+
+.popup-handle-bar {
+    width: 42px;
+    height: 5px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-color) 28%, transparent);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 40%);
+    transition: transform 0.2s ease, background-color 0.2s ease;
     will-change: transform;
-    transform: translateZ(0);
-    transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.v-popup__close:hover {
-    transform: scale(1.2) translateZ(0);
+.popup-handle:active .popup-handle-bar {
+    transform: scaleX(1.28);
+    background: color-mix(in srgb, var(--text-color) 40%, transparent);
 }
 
-.v-popup__close:active {
-    transform: scale(0.9) translateZ(0);
+.popup-close {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 3;
+}
+
+.popup-slot {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.popup-enter-active,
+.popup-leave-active {
+    transition: opacity 0.28s ease;
+}
+
+.popup-leave-active {
+    pointer-events: none;
+}
+
+.popup-enter-from,
+.popup-leave-to {
+    opacity: 0;
+}
+
+.popup-enter-from .popup-panel[data-position="center"],
+.popup-leave-to .popup-panel[data-position="center"] {
+    transform: scale(0.94) translateY(12px);
+    opacity: 0;
+}
+
+.popup-enter-from .popup-panel[data-position="bottom"],
+.popup-leave-to .popup-panel[data-position="bottom"] {
+    transform: translateY(100%);
+}
+
+.popup-enter-from .popup-panel[data-position="top"],
+.popup-leave-to .popup-panel[data-position="top"] {
+    transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .popup-root,
+    .popup-panel {
+        transition: none;
+    }
 }
 </style>

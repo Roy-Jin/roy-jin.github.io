@@ -1,14 +1,15 @@
 <template>
-    <div class="player cursor-target" :style="{ '--theme': global.music.themeColor }">
+    <div ref="playerRef" class="player" :style="{ '--theme': global.music.themeColor }">
         <div class="top">
-            <div class="cover-container" @click.stop="toggleCoverMode">
+            <button type="button" class="cover-container cursor-target" :aria-label="t('music.toggleCover')"
+                :target-title="t('music.toggleCover')" @click.stop="toggleCoverMode">
                 <div class="vinyl-disc"
                     :class="{ 'rotating': global.music.isPlaying && !isStaticMode, 'hidden': isStaticMode }"></div>
                 <img ref="coverImg" crossorigin="anonymous" :src="global.music.pic" :alt="global.music.name"
                     :class="{ 'rotating': global.music.isPlaying && !isStaticMode, 'static-mode': isStaticMode }">
                 <div class="cover-center" :class="{ 'hidden': isStaticMode }"></div>
                 <div class="cover-shadow"></div>
-            </div>
+            </button>
             <div class="info-container">
                 <div class="name-artist">
                     <div class="name">{{ global.music.name }}</div>
@@ -16,32 +17,37 @@
                 </div>
                 <div class="cur-lyric">{{ global.music.curLrc }}</div>
                 <div class="progress-container">
-                    <div class="cur-time">{{ formatTime(currentTime) }}</div>
-                    <div class="progress-bar" @click.stop="seekTo">
-                        <div class="progress" :style="{ width: progressPercentage + '%' }"></div>
-                    </div>
+                    <div class="cur-time">{{ formatTime(displayTime) }}</div>
+                    <input ref="seekRef" type="range" class="seek-slider" min="0" :max="duration || 0" step="0.1"
+                        :value="currentTime" :disabled="!duration || duration <= 0" :aria-label="t('music.progress')"
+                        @input="onSeekInput" />
                     <div class="total-time">{{ formatTime(duration) }}</div>
                 </div>
             </div>
         </div>
         <div class="bottom">
             <div class="controls">
-                <div class="control order" @click.stop="toggleOrder" :target-title="orderTitle">
-                    <component :is="orderIcon" color="var(--text-color)" />
-                </div>
-                <div class="control prev" @click.stop="previousSong" :target-title="t('music.prev')">
-                    <SkipBack color="var(--text-color)" />
-                </div>
-                <div class="control play" :class="{ 'playing': global.music.isPlaying }" @click.stop="togglePlay"
-                    :target-title="playTitle">
-                    <Play v-if="!global.music.isPlaying" class="icon" :fill="'var(--play-color)'" />
-                    <Pause v-else class="icon" :fill="'var(--play-color)'" />
-                </div>
-                <div class="control next" @click.stop="nextSong" :target-title="t('music.next')">
-                    <SkipForward color="var(--text-color)" />
-                </div>
-                <div class="control volume" @click.stop="toggleVolume" :target-title="volumeTitle">
-                    <component :is="volumeIcon" color="var(--text-color)" />
+                <GlassIconButton :label="orderTitle" :title="orderTitle" size="md" :active="global.music.order !== 'loop'"
+                    @click="toggleOrder">
+                    <component :is="orderIcon" :size="20" color="var(--text-color)" />
+                </GlassIconButton>
+                <GlassIconButton :label="t('music.prev')" :title="t('music.prev')" size="md" @click="previousSong">
+                    <SkipBack :size="20" color="var(--text-color)" />
+                </GlassIconButton>
+                <GlassIconButton class="play-control" :label="playTitle" :title="playTitle" size="lg"
+                    :active="global.music.isPlaying" @click="togglePlay">
+                    <Play v-if="!global.music.isPlaying" class="icon" :size="26" color="var(--play-color)"
+                        :fill="'var(--play-color)'" />
+                    <Pause v-else class="icon" :size="26" color="var(--play-color)" :fill="'var(--play-color)'" />
+                </GlassIconButton>
+                <GlassIconButton :label="t('music.next')" :title="t('music.next')" size="md" @click="nextSong">
+                    <SkipForward :size="20" color="var(--text-color)" />
+                </GlassIconButton>
+                <div class="volume-control">
+                    <component :is="volumeIcon" :size="18" color="var(--text-color)" aria-hidden="true" />
+                    <input ref="volumeRef" type="range" class="volume-slider" min="0" max="1" step="0.05"
+                        :value="currentVolume" :aria-label="`${t('music.volume')}: ${volumeTitle}`"
+                        @input="onVolumeInput" />
                 </div>
             </div>
         </div>
@@ -54,10 +60,10 @@
 <script setup lang='ts'>
 import { Lrc } from 'lrc-kit';
 import { useEnv } from "@/stores/env";
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useGlobal } from '@/stores/global';
 import { useI18n } from 'vue-i18n';
-import { formatTime, getThemeColorFromImage } from "@/utils";
+import { formatTime, getThemeColorFromImage, stripPhpDiagnostics } from "@/utils";
 import {
     Repeat,
     Repeat1,
@@ -70,10 +76,16 @@ import {
     Shuffle,
     Volume
 } from '@lucide/vue';
+import { GlassIconButton } from '@/components/Libs';
+import { useGlassSurface, useGlassSlider } from '@/composables/useGlass';
+import { GLASS_CRYSTAL_PANEL } from '@/lib/glass/presets';
 
 const env = useEnv();
 const global = useGlobal();
 const coverImg = ref<HTMLImageElement>();
+const playerRef = ref<HTMLDivElement | null>(null);
+const seekRef = ref<HTMLInputElement | null>(null);
+const volumeRef = ref<HTMLInputElement | null>(null);
 const audioRef = ref<HTMLAudioElement | null>(null);
 const { t } = useI18n();
 
@@ -81,6 +93,7 @@ const currentTime = ref(0);
 const duration = ref(0);
 const lyrics = ref<{ content: string; timestamp: number }[]>([]);
 const currentVolume = ref(0.6);
+const previewTime = ref<number | null>(null);
 const isStaticMode = ref(true);
 const playTitle = computed(() => global.music.isPlaying ? t('music.pause') : t('music.play'));
 const orderTitle = computed(() => {
@@ -90,20 +103,30 @@ const orderTitle = computed(() => {
         default: return t('music.loop');
     }
 });
-const volumeTitle = computed(() => {
-    switch (currentVolume.value) {
-        case 0.3: return "30%";
-        case 0.6: return "60%";
-        case 1: return "100%";
-        default: return `${Math.round(currentVolume.value * 100)}%`;
-    }
+const volumeTitle = computed(() => `${Math.round(currentVolume.value * 100)}%`);
+const displayTime = computed(() => previewTime.value ?? currentTime.value);
+
+useGlassSurface(playerRef, { ...GLASS_CRYSTAL_PANEL });
+
+const seekSlider = useGlassSlider(seekRef, {
+    ...GLASS_CRYSTAL_PANEL,
+    defer: true,
+    thumbWidth: 28,
+    thumbHeight: 20,
+    onPreview: (value: number) => {
+        previewTime.value = value;
+    },
+    onCancel: () => {
+        previewTime.value = null;
+    },
+});
+const volumeSlider = useGlassSlider(volumeRef, {
+    ...GLASS_CRYSTAL_PANEL,
+    thumbWidth: 18,
+    thumbHeight: 18,
 });
 
 const emit = defineEmits(["play", "pause"]);
-
-const progressPercentage = computed(() => {
-    return duration.value > 0 ? (currentTime.value / duration.value) * 100 : 0;
-});
 
 const orderIcon = computed(() => {
     switch (global.music.order) {
@@ -114,27 +137,20 @@ const orderIcon = computed(() => {
 });
 
 const volumeIcon = computed(() => {
-    if (currentVolume.value === 0.3) return Volume;
-    if (currentVolume.value === 0.6) return Volume1;
+    if (currentVolume.value < 0.4) return Volume;
+    if (currentVolume.value < 0.8) return Volume1;
     return Volume2;
 });
 
 const parseLrcUrl = async (url: string): Promise<{ content: string; timestamp: number }[]> => {
     try {
         const response = await fetch(url);
-        const text = await response.text();
+        const text = stripPhpDiagnostics(await response.text());
         const lrc = Lrc.parse(text);
         if (lrc.lyrics.length === 0) throw new Error(t("music.noLyric"));
         return lrc.lyrics.filter(lyric => lyric.content.trim() !== '');
     } catch (error) {
         return [{ content: t("music.noLyric"), timestamp: 0 }];
-    }
-}
-
-const updateProgress = () => {
-    if (audioRef.value) {
-        currentTime.value = audioRef.value.currentTime;
-        updateCurrentLyric();
     }
 }
 
@@ -146,7 +162,12 @@ const onLoadedMetadata = () => {
 }
 
 const togglePlay = () => {
-    audioRef.value?.paused ? audioRef.value?.play() : audioRef.value?.pause();
+    if (!audioRef.value) return;
+    if (audioRef.value.paused) {
+        void audioRef.value.play().catch(() => undefined);
+    } else {
+        audioRef.value.pause();
+    }
 }
 
 const upPause = () => {
@@ -218,13 +239,14 @@ const loadSong = async (song: any, autoPlay = true) => {
 
     lyrics.value = await parseLrcUrl(song.lrc);
     currentTime.value = 0;
+    previewTime.value = null;
     global.music.curLrc = lyrics.value[0]?.content as string;
 
     updateMediaSessionMetadata();
 
     if (audioRef.value) {
         audioRef.value.load();
-        autoPlay && setTimeout(() => audioRef.value?.play(), 200);
+        autoPlay && setTimeout(() => audioRef.value?.play().catch(() => undefined), 200);
     }
 }
 
@@ -245,32 +267,61 @@ const updateCurrentLyric = () => {
     global.music.curLrc = lyrics.value[currentLyricIndex]?.content as string;
 }
 
-const seekTo = (event: MouseEvent) => {
-    if (!audioRef.value || duration.value === 0) return;
-
-    const progressBar = event.currentTarget as HTMLElement;
-    const rect = progressBar.getBoundingClientRect();
-    const percent = (event.clientX - rect.left) / rect.width;
-    const seekTime = percent * duration.value;
-
-    audioRef.value.currentTime = seekTime;
-    currentTime.value = seekTime;
-    audioRef.value.paused && audioRef.value.play();
+const updateProgress = () => {
+    if (audioRef.value) {
+        currentTime.value = audioRef.value.currentTime;
+        updateCurrentLyric();
+    }
 }
+
+const onSeekInput = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const value = Number(input.value);
+    previewTime.value = null;
+    if (!Number.isFinite(value)) return;
+    currentTime.value = value;
+    const audio = audioRef.value;
+    if (audio) {
+        audio.currentTime = value;
+        if (audio.paused && value > 0) {
+            void audio.play().catch(() => undefined);
+        }
+    }
+    seekSlider.handle?.sync?.();
+}
+
+const onVolumeInput = (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const value = Number(input.value);
+    if (!Number.isFinite(value)) return;
+    currentVolume.value = value;
+    if (audioRef.value) {
+        audioRef.value.volume = value;
+    }
+    volumeSlider.handle?.sync?.();
+}
+
+watch(currentTime, () => {
+    if (previewTime.value === null) {
+        seekSlider.handle?.sync?.();
+    }
+});
+
+watch(duration, () => {
+    nextTick(() => seekSlider.handle?.sync?.());
+});
+
+watch(previewTime, (value) => {
+    if (value === null) {
+        nextTick(() => seekSlider.handle?.sync?.());
+    }
+});
 
 const toggleOrder = () => {
     const orders = ['random', 'loop', 'single'];
     const currentIndex = orders.indexOf(global.music.order);
     const nextIndex = (currentIndex + 1) % orders.length;
     global.music.order = orders[nextIndex] as string;
-}
-
-const toggleVolume = () => {
-    const volumes = [0.3, 0.6, 1];
-    const currentIndex = volumes.indexOf(currentVolume.value);
-    const nextIndex = (currentIndex + 1) % volumes.length;
-    currentVolume.value = volumes[nextIndex] || 0.3;
-    audioRef.value && (audioRef.value.volume = currentVolume.value);
 }
 
 const toggleCoverMode = () => {
@@ -370,20 +421,19 @@ onUnmounted(() => {
     --vinyl-black: #1a1a1a;
     --vinyl-gray: #2a2a2a;
 
+    position: relative;
     width: 100%;
-    max-width: 420px;
+    max-width: 460px;
     display: flex;
     padding: 1.25rem;
     border-radius: 24px;
     flex-direction: column;
-    transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
-    background: color-mix(in srgb, var(--main-bg), var(--theme-dark) 68%);
-    box-shadow: 0 8px 32px var(--theme-light);
+    color: var(--text-color);
     will-change: transform;
 }
 
 .top {
-    gap: 1.75rem;
+    gap: 1.25rem;
     display: flex;
     flex-direction: row;
     align-items: center;
@@ -396,7 +446,17 @@ onUnmounted(() => {
     justify-content: center;
     width: 110px;
     height: 110px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     flex-shrink: 0;
+    border-radius: 20px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.cover-container:focus-visible {
+    outline: 2px solid var(--theme-color);
+    outline-offset: 4px;
 }
 
 .vinyl-disc {
@@ -423,28 +483,30 @@ onUnmounted(() => {
 }
 
 .cover-container img {
-    width: 60px;
-    height: 60px;
+    --cover-scale: 0.545;
+    width: 100%;
+    height: 100%;
     border-radius: 50%;
     object-fit: cover;
     z-index: 4;
     position: relative;
+    transform: scale(var(--cover-scale));
     box-shadow:
-        0 0 0 4px var(--vinyl-gray),
-        0 0 0 6px var(--vinyl-black),
-        0 4px 12px var(--theme-light);
-    transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+        0 0 0 7px var(--vinyl-gray),
+        0 0 0 11px var(--vinyl-black),
+        0 6px 18px var(--theme-light);
+    transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), border-radius 0.4s ease, box-shadow 0.4s ease;
+    will-change: transform;
 }
 
 .cover-container img.rotating {
-    animation: rotate 20s linear infinite;
+    animation: rotate-cover 20s linear infinite;
     will-change: transform;
 }
 
 .cover-container img.static-mode {
-    width: 100%;
-    height: 100%;
     border-radius: 16px;
+    transform: scale(1);
     box-shadow: 0 8px 24px var(--theme-light);
 }
 
@@ -518,23 +580,21 @@ onUnmounted(() => {
 }
 
 .progress-container {
+    --qg-height: 28px;
+    --qg-rail: 6px;
+    --qg-track: color-mix(in srgb, var(--text-color) 16%, transparent);
+    --qg-accent: var(--theme-color);
+    --qg-rest: var(--theme-color);
     display: flex;
-    gap: 0.5rem;
+    gap: 0.55rem;
     font-size: 0.8rem;
     align-items: center;
 }
 
-.progress-bar {
+.progress-container :deep(.qg-slider) {
     flex: 1;
-    height: 6px;
-    background: var(--theme-light);
-    border-radius: 3px;
-}
-
-.progress {
-    height: 100%;
-    background: linear-gradient(90deg, var(--theme), color-mix(in srgb, var(--text-color), var(--theme) 68%));
-    border-radius: 3px;
+    min-width: 0;
+    width: auto;
 }
 
 .cur-time,
@@ -554,32 +614,30 @@ onUnmounted(() => {
 
 .controls {
     display: flex;
-    gap: 0.75rem;
+    gap: 0.45rem;
     align-items: center;
     justify-content: space-between;
     width: 100%;
-    max-width: 300px;
 }
 
-.control {
-    width: 42px;
-    height: 42px;
+.volume-control {
+    --qg-width: 78px;
+    --qg-height: 26px;
+    --qg-rail: 4px;
+    --qg-track: color-mix(in srgb, var(--text-color) 16%, transparent);
+    --qg-accent: var(--theme-color);
+    --qg-rest: var(--theme-color);
     display: flex;
     align-items: center;
-    justify-content: center;
-    border-radius: 50%;
+    gap: 0.35rem;
+    color: var(--text-color);
 }
 
-.control.play {
-    width: 56px;
-    height: 56px;
-    background: var(--theme-light);
-    border: 2px solid var(--theme);
+.volume-control :deep(.qg-slider) {
+    flex: none;
 }
 
-.control.play .icon {
-    width: 26px;
-    height: 26px;
+.play-control {
     color: var(--play-color);
 }
 
@@ -589,42 +647,54 @@ onUnmounted(() => {
     }
 }
 
+@keyframes rotate-cover {
+    from {
+        transform: rotate(0deg) scale(var(--cover-scale));
+    }
+
+    to {
+        transform: rotate(360deg) scale(var(--cover-scale));
+    }
+}
+
 @media screen and (max-width: 768px) {
     .player {
         padding: 0.875rem;
-        border-radius: 18px;
+        border-radius: 20px;
     }
 
     .top {
-        gap: 0.5rem;
+        gap: 0.75rem;
         flex-direction: column;
-        padding-top: 0.5rem;
+        padding-top: 0.25rem;
     }
 
     .cover-container {
-        width: 120px;
-        height: 120px;
-        margin-top: -40px;
+        width: 112px;
+        height: 112px;
     }
 
     .vinyl-disc {
-        width: 160px;
-        height: 160px;
+        width: 140px;
+        height: 140px;
     }
 
     .cover-container img {
-        width: 70px;
-        height: 70px;
+        --cover-scale: 0.571;
+    }
+
+    .cover-container img.static-mode {
+        transform: scale(1);
     }
 
     .cover-center {
-        width: 16px;
-        height: 16px;
+        width: 15px;
+        height: 15px;
     }
 
     .cover-shadow {
-        width: 150px;
-        height: 150px;
+        width: 132px;
+        height: 132px;
     }
 
     .info-container {
@@ -632,7 +702,7 @@ onUnmounted(() => {
         align-items: center;
         text-align: center;
         gap: 0.625rem;
-        margin-top: 1.5rem;
+        margin-top: 0.75rem;
     }
 
     .name-artist {
@@ -650,6 +720,24 @@ onUnmounted(() => {
 
     .controls {
         max-width: 100%;
+        gap: 0.35rem;
+    }
+
+    .volume-control {
+        --qg-width: 64px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .vinyl-disc.rotating,
+    .cover-container img.rotating {
+        animation: none;
+    }
+
+    .vinyl-disc,
+    .cover-container img {
+        transition: none;
     }
 }
 </style>

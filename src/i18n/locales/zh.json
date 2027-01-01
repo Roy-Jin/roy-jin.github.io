@@ -38,6 +38,9 @@
     "random": "随机播放",
     "single": "单曲循环",
     "loop": "列表循环",
+    "volume": "音量",
+    "progress": "播放进度",
+    "toggleCover": "切换封面样式",
     "noLyric": "此曲无词，自有心声。"
   },
   "theme": {
@@ -67,6 +70,7 @@
     "title": "仓库列表",
     "showMore": "展示更多仓库",
     "searchPlaceholder": "搜索仓库...",
+    "clearSearch": "清空搜索",
     "noResults": "未找到相关仓库"
   }
 }

@@ -1,16 +1,14 @@
 <template>
     <LineClamp as="span" v-model:expanded="expanded" :text="computedText" :max-lines="maxLines">
         <template v-if="expandActive" #after="{ clamped, expanded, toggle }">
-            <span v-if="clamped && !expanded" @click="(event) => {
-                event.stopPropagation();
-                toggle();
-            }" class="text-ellipsis">
+            <span v-if="clamped && !expanded" @click="(event) => toggleFromEvent(event, toggle)"
+                @keydown.enter.prevent="toggleFromEvent($event, toggle)" @keydown.space.prevent="toggleFromEvent($event, toggle)"
+                role="button" tabindex="0" class="text-ellipsis">
                 [{{ t('tips.expand') }}]
             </span>
-            <span v-else-if="expanded && !clamped" @click="(event) => {
-                event.stopPropagation();
-                toggle();
-            }" class="text-ellipsis">
+            <span v-else-if="expanded && !clamped" @click="(event) => toggleFromEvent(event, toggle)"
+                @keydown.enter.prevent="toggleFromEvent($event, toggle)" @keydown.space.prevent="toggleFromEvent($event, toggle)"
+                role="button" tabindex="0" class="text-ellipsis">
                 [{{ t('tips.collapse') }}]
             </span>
         </template>
@@ -40,6 +38,11 @@ const props = defineProps({
     }
 });
 
+const toggleFromEvent = (event: Event, toggle: () => void) => {
+    event.stopPropagation();
+    toggle();
+};
+
 const computedText = computed(() => {
     if (slots.default) {
         const slotContent = slots.default();
@@ -60,5 +63,11 @@ const computedText = computed(() => {
 .text-ellipsis {
     font-weight: normal;
     color: var(--theme-color);
+    border-radius: 4px;
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-color);
+        outline-offset: 2px;
+    }
 }
 </style>

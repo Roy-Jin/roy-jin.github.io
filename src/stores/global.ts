@@ -2,10 +2,9 @@ import { defineStore } from "pinia";
 import { setI18nLanguage } from "@/i18n";
 import { useEnv } from "@/stores/env";
 import {
-  createCircleViewTransition,
+  extractJson,
   formatString,
   getSystemTheme,
-  isGeckoOrWebKit,
   setDocumentTheme,
   translateTexts,
 } from "@/utils";
@@ -66,34 +65,16 @@ export const useGlobal = defineStore("global", {
   },
 
   actions: {
-    toggleTheme(event?: { clientX: number; clientY: number }) {
+    toggleTheme() {
       const newTheme = this.theme === "light" ? "dark" : "light";
-
-      const toggleThemeAction = () => {
-        this.theme = newTheme;
-        setDocumentTheme(newTheme);
-      };
-
-      if (event && !isGeckoOrWebKit()) {
-        createCircleViewTransition(event, toggleThemeAction);
-      } else {
-        toggleThemeAction();
-      }
+      this.theme = newTheme;
+      setDocumentTheme(newTheme);
     },
 
-    toggleLang(lang?: string, event?: { clientX: number; clientY: number }) {
+    toggleLang(lang?: string) {
       const newLang = lang ? lang : this.lang === "zh" ? "en" : "zh";
-
-      const toggleLangAction = () => {
-        this.lang = newLang;
-        setI18nLanguage(this.lang);
-      };
-
-      if (event && !isGeckoOrWebKit()) {
-        createCircleViewTransition(event, toggleLangAction);
-      } else {
-        toggleLangAction();
-      }
+      this.lang = newLang;
+      setI18nLanguage(this.lang);
     },
 
     initLang() {
@@ -200,9 +181,10 @@ export const useGlobal = defineStore("global", {
       id: string;
       upd_freq: number;
     }): Promise<void> {
-      if (import.meta.env.DEV && this.updated_at.music > 0) return;
-      if (this.updated_at.music + config.upd_freq > Date.now()) return;
+      if (this.music.data.length > 0 && import.meta.env.DEV && this.updated_at.music > 0) return;
+      if (this.music.data.length > 0 && this.updated_at.music + config.upd_freq > Date.now()) return;
       const apis = config.apis;
+      let loaded = false;
       for (let i = 0; i < apis.length; i++) {
         const api = apis[i] as string;
         try {
@@ -212,8 +194,15 @@ export const useGlobal = defineStore("global", {
           api_url.searchParams.set("id", config.id);
           const response = await fetch(api_url.href);
           if (!response.ok) continue;
-          const data = await response.json() as any[];
-          this.music.data = data.reverse().map((song: any) => {
+          const data = extractJson<unknown>(await response.text());
+          if (!Array.isArray(data)) continue;
+          const songs = data.filter((song): song is Record<string, any> =>
+            !!song && typeof song === "object" &&
+            typeof (song as Record<string, unknown>).url === "string" &&
+            Boolean((song as Record<string, unknown>).name || (song as Record<string, unknown>).title)
+          );
+          if (songs.length === 0) continue;
+          this.music.data = songs.reverse().map((song: any) => {
             return {
               url: song.url,
               name: song.name || song.title,
@@ -222,12 +211,16 @@ export const useGlobal = defineStore("global", {
               lrc: song.lrc,
             };
           });
+          loaded = true;
           break;
         } catch (e) {
           continue;
         }
       }
-      this.updated_at.music = Date.now();
+      // 全部接口失败时不写入时间戳，下次能够重试
+      if (loaded) {
+        this.updated_at.music = Date.now();
+      }
     },
   },
 

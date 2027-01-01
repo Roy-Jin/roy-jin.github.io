@@ -1,6 +1,8 @@
 <template>
-    <div v-bind="$attrs" @click="handleClick" class="project cursor-target" :class="{ 'active': isAnimating }"
-        :style="{ background: `color-mix(in srgb, ${repo.color ?? ''} 20%, transparent)` }">
+    <div ref="cardRef" v-bind="$attrs" @click="handleClick" class="project cursor-target" role="button" tabindex="0"
+        :data-active="isAnimating ? 'true' : 'false'" :aria-label="repo.name"
+        :style="{ '--repo-color': repo.color ?? 'var(--theme-color)' }" @keydown.enter.prevent="activate"
+        @keydown.space.prevent="activate">
         <div class="project-content">
             <div class="project-header">
                 <span class="project-name" :style="{ display: 'flex', alignItems: 'center', gap: '0.5rem' }">
@@ -13,8 +15,11 @@
             </div>
             <div v-if="repo.homepage" class="project-homepage">
                 <LinkIcon :size="14" />
-                <TextEllipsis @click.stop="handleHomepageClick" :maxLines="1" :text="repo.homepage"
-                    class="cursor-target" />
+                <span class="homepage-link cursor-target" role="link" tabindex="0" :target-title="repo.homepage"
+                    @click.stop="handleHomepageClick" @keydown.enter.prevent.stop="handleHomepageClick"
+                    @keydown.space.prevent.stop="handleHomepageClick">
+                    <TextEllipsis :maxLines="1" :text="repo.homepage" />
+                </span>
             </div>
             <div class="project-footer">
                 <div class="project-stats">
@@ -48,15 +53,19 @@
         {{ t('tips.openLink.message') }}
         <div v-if="isQrShow">
             <QR :value="pendingUrl" @dblclick="isQrShow = false" :target-title="t('tips.qr.dbcHide')" />
-            <div class="w-full h-6 flex items-center justify-center" @click="isQrShow = false">
-                <XIcon class="cursor-target" strokeWidth="5px" :target-title="t('tips.qr.hide')" />
+            <div class="w-full h-8 flex items-center justify-center">
+                <button type="button" class="icon-action-btn cursor-target" :aria-label="t('tips.qr.hide')"
+                    :target-title="t('tips.qr.hide')" @click="isQrShow = false">
+                    <XIcon :size="18" stroke-width="3" />
+                </button>
             </div>
         </div>
         <div v-else class="flex items-center justify-center gap-2 mt-5">
             <TextEllipsis :max-lines="1" :text="pendingUrl" />
-            <div class="w-6 h-6 cursor-target" :target-title="t('tips.qr.show')">
-                <QrCodeIcon @click="isQrShow = true" />
-            </div>
+            <button type="button" class="icon-action-btn cursor-target" :aria-label="t('tips.qr.show')"
+                :target-title="t('tips.qr.show')" @click="isQrShow = true">
+                <QrCodeIcon :size="18" />
+            </button>
         </div>
     </ConfirmDialog>
 </template>
@@ -69,13 +78,29 @@ import { TextEllipsis, ConfirmDialog, QR } from '@/components/Libs';
 import type { RepoProps } from '@/components/Projects';
 import { formatDate } from '@/utils';
 import { QrCodeIcon, XIcon } from '@lucide/vue';
+import { useGlassSurface } from '@/composables/useGlass';
+import { GLASS_FROST } from '@/lib/glass/presets';
 
 const { t, locale } = useI18n();
 const isQrShow = ref(false);
 
 const props = defineProps<{
     repo: RepoProps;
+    /** 列表项使用最低一档玻璃（分层光影，不启用 WebGL 折射），降低多卡片场景开销 */
+    lowQuality?: boolean;
 }>();
+
+const cardRef = ref<HTMLDivElement | null>(null);
+
+useGlassSurface(
+    cardRef,
+    {
+        ...GLASS_FROST,
+        interactive: true,
+        ...(props.lowQuality ? { quality: 'light' as const } : {}),
+    },
+    { lazy: true, rootMargin: '200px 0px' },
+);
 
 const displayDescription = computed(() => {
     if (locale.value === 'zh' && props.repo.description_zh) {
@@ -109,6 +134,11 @@ const handleClick = () => {
     }
 };
 
+const activate = (event: KeyboardEvent) => {
+    if (event.target !== event.currentTarget) return;
+    (event.currentTarget as HTMLElement).click();
+};
+
 const handleHomepageClick = () => {
     if (props.repo.homepage) {
         openDialog(props.repo.homepage);
@@ -120,53 +150,31 @@ const handleHomepageClick = () => {
 .project {
     width: 100%;
     height: 100%;
-    padding: 1rem;
+    padding: 1.1rem 1.25rem;
     display: flex;
-    border-radius: 10px;
+    border-radius: var(--glass-radius-md, 16px);
     text-decoration: none;
     color: var(--text-color);
     font-family: "Electrolize", sans-serif;
-    border-left: 4px solid var(--theme-color);
-    background-color: var(--theme-color-light);
-    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    border: 2px solid transparent;
+    border-left: 4px solid var(--repo-color, var(--theme-color));
     position: relative;
     overflow: hidden;
     will-change: transform;
+    outline: none;
+}
 
-    &::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--theme-color) 10%, transparent), transparent);
-        transition: left 0.6s ease;
-    }
+/* 懒加载玻璃尚未创建的瞬间，用轻量半透明底兜底，避免卡片闪空 */
+.project:not(.qg-host) {
+    background: color-mix(in srgb, var(--main-bg) 62%, transparent);
+}
 
-    &:hover {
-        border-color: var(--theme-color);
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--theme-color) 20%, transparent);
+.project.qg-host {
+    background: transparent;
+}
 
-        &::before {
-            left: 100%;
-        }
-
-        .project-name {
-            transform: translateX(4px);
-        }
-    }
-
-    &:active {
-        transform: scale(0.98) translateZ(0);
-    }
-
-    &.active {
-        .project-content {
-            animation: pulse 0.4s ease;
-        }
-    }
+.project:focus-visible {
+    outline: 2px solid var(--theme-color);
+    outline-offset: 4px;
 }
 
 .project-content {
@@ -193,6 +201,12 @@ const handleHomepageClick = () => {
     white-space: nowrap;
     transition: transform 0.3s ease;
     will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .project:hover .project-name {
+        transform: translateX(4px);
+    }
 }
 
 .project-description {
@@ -242,10 +256,27 @@ const handleHomepageClick = () => {
     align-items: center;
     gap: 0.4rem;
     color: var(--theme-color);
+}
+
+.homepage-link {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+    border-radius: 4px;
 
     &:hover {
         text-decoration: underline;
     }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-color);
+        outline-offset: 2px;
+    }
+}
+
+.project[data-active="true"] .project-content {
+    animation: pulse 0.4s ease;
 }
 
 @keyframes pulse {

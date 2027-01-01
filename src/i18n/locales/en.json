@@ -38,6 +38,9 @@
     "random": "Random",
     "single": "Single",
     "loop": "Loop",
+    "volume": "Volume",
+    "progress": "Playback progress",
+    "toggleCover": "Toggle cover style",
     "noLyric": "No words, yet the music speaks."
   },
   "theme": {
@@ -67,6 +70,7 @@
     "title": "Repositories",
     "showMore": "Show More Repos",
     "searchPlaceholder": "Search repos...",
+    "clearSearch": "Clear search",
     "noResults": "No repos found"
   }
 }

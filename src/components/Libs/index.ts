@@ -5,3 +5,5 @@ export { default as TextEllipsis } from "./TextEllipsis.vue";
 export { default as Popup } from "./Popup.vue";
 export { default as ConfirmDialog } from "./ConfirmDialog.vue";
 export { default as QR } from "./QR.vue";
+export { default as GlassIconButton } from "./GlassIconButton.vue";
+export { default as GlassActionButton } from "./GlassActionButton.vue";
