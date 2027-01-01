@@ -1,3 +1,4 @@
+import "./lib/qyin-glass";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import { routes } from "vue-router/auto-routes";

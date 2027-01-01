@@ -1,4 +1,5 @@
 <template>
+    <GlassBackground />
     <Header ref="headerRef" />
     <div class="views" :style="{ paddingTop: headerHeight + 'px' }">
         <router-view />
@@ -12,9 +13,13 @@ import { useGlobal } from './stores/global'
 import { setDocumentTheme } from '@/utils'
 import { TargetCursor } from '@/components/Libs';
 import Header from '@/layout/Header.vue'
+import GlassBackground from '@/layout/GlassBackground.vue'
+import { useGlassFoundation } from '@/composables/useGlassFoundation'
 
 const headerRef = ref<InstanceType<typeof Header> | null>(null)
 const global = useGlobal()
+
+useGlassFoundation()
 
 const headerHeight = computed(() => {
     return headerRef.value?.height || 0
@@ -49,5 +54,7 @@ onMounted(() => {
     flex: 1;
     width: 100%;
     height: 100%;
+    position: relative;
+    z-index: var(--z-content, 1);
 }
 </style>

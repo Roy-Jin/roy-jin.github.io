@@ -1,180 +1,154 @@
 <template>
-    <motion.div class="switcher" @click="handleClick" @mouseenter="isHovered = true" @mouseleave="isHovered = false"
-        :animate="containerAnim" :whileTap="{ scale: 0.98 }"
-        :transition="{ type: 'spring', stiffness: 400, damping: 30 }">
-        <motion.div class="shine-effect" :animate="{ left: isHovered ? '100%' : '-100%' }"
-            :transition="{ duration: 0.6, ease: 'easeInOut' }" />
-        <div class="icon-wrapper">
-            <motion.div class="icon-circle" :initial="{ scale: 1, rotate: 0 }" :animate="circleAnim"
-                :transition="circleTransition">
-                <motion.div :key="clickCount" :initial="iconInitial" :animate="{ rotate: 0, scale: 1, opacity: 1 }"
-                    :transition="{ type: 'spring', stiffness: 200, damping: 15 }">
-                    <component :is="icon" class="switcher-icon" />
-                </motion.div>
-            </motion.div>
-        </div>
-        <div class="switcher-text">
+    <div class="switcher">
+        <div class="switcher-head">
+            <span v-if="icon" class="head-icon">
+                <component :is="icon" :size="18" />
+            </span>
             <span class="label">{{ label }}</span>
-            <span class="value">{{ value }}</span>
         </div>
-        <motion.div class="arrow" :animate="{ x: isHovered ? 4 : 0 }"
-            :transition="{ type: 'spring', stiffness: 300, damping: 15 }">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 18l6-6-6-6" />
-            </svg>
-        </motion.div>
-    </motion.div>
+        <div ref="tabsRef" class="glass-tabs" role="tablist" :aria-label="label">
+            <button v-for="opt in options" :key="opt.value" type="button" role="tab" data-qg-tab class="glass-tab"
+                :aria-selected="opt.value === modelValue ? 'true' : 'false'"
+                :tabindex="opt.value === modelValue ? 0 : -1">
+                <component v-if="opt.icon" :is="opt.icon" :size="16" class="tab-icon" data-qg-icon
+                    aria-hidden="true" />
+                <span class="tab-text" data-qg-text>{{ opt.label }}</span>
+            </button>
+        </div>
+    </div>
 </template>
 
 <script setup lang='ts'>
-import { ref, computed, type FunctionalComponent } from 'vue';
-import { motion } from 'motion-v';
+import { computed, ref, type FunctionalComponent } from 'vue';
+import { useGlassTabs } from '@/composables/useGlass';
+import { GLASS_TABS } from '@/lib/glass/presets';
+import type { GlassOptions } from '@/lib/qyin-glass/types';
+import type { SwitcherOption } from './types';
 
 const props = defineProps<{
-    icon: FunctionalComponent;
+    icon?: FunctionalComponent;
     label: string;
-    value: string;
+    modelValue: string;
+    options: SwitcherOption[];
 }>();
 
 const emit = defineEmits<{
-    (e: 'click', event: MouseEvent): void;
+    (e: 'select', value: string): void;
 }>();
 
-const isHovered = ref(false);
-const isAnimating = ref(false);
-const clickCount = ref(0);
+const tabsRef = ref<HTMLDivElement | null>(null);
 
-const containerAnim = computed(() => ({
-    borderColor: isHovered.value ? 'var(--theme-color)' : 'transparent',
-    boxShadow: isHovered.value
-        ? '0 8px 24px color-mix(in srgb, var(--theme-color) 20%, transparent)'
-        : '0 0 0 transparent',
+const selectedIndex = () => {
+    const index = props.options.findIndex((opt) => opt.value === props.modelValue);
+    return Math.max(0, index);
+};
+
+const tabOptions = computed<GlassOptions>(() => ({
+    ...GLASS_TABS,
+    accent: 'var(--theme-color)',
+    getSelected: selectedIndex,
+    onSelect: (index) => {
+        const opt = props.options[index];
+        if (!opt || opt.value === props.modelValue) return;
+        emit('select', opt.value);
+    },
 }));
 
-const circleAnim = computed(() => {
-    if (isAnimating.value) {
-        return { scale: [1, 1.15, 1] };
-    }
-    return { scale: isHovered.value ? 1.1 : 1, rotate: isHovered.value ? 10 : 0 };
-});
-
-const circleTransition = computed(() => {
-    if (isAnimating.value) {
-        return { duration: 0.4, ease: 'easeInOut' as const };
-    }
-    return { type: 'spring' as const, stiffness: 300, damping: 15 };
-});
-
-const iconInitial = computed(() => {
-    if (clickCount.value === 0) {
-        return { rotate: 0, scale: 1, opacity: 1 };
-    }
-    return { rotate: -180, scale: 0.5, opacity: 0 };
-});
-
-const handleClick = (event: MouseEvent) => {
-    if (isAnimating.value) return;
-    isAnimating.value = true;
-    clickCount.value++;
-    emit('click', event);
-    setTimeout(() => {
-        isAnimating.value = false;
-    }, 400);
-};
+useGlassTabs(tabsRef, tabOptions);
 </script>
 
 <style scoped>
 .switcher {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.switcher-head {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    padding: 1rem 1.25rem;
-    border-radius: 16px;
-    background: var(--theme-color-light);
-    border: 2px solid transparent;
-    width: 100%;
+    gap: 0.55rem;
+    padding-left: 0.25rem;
+}
+
+.head-icon {
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--theme-color);
+    background: color-mix(in srgb, var(--theme-color) 16%, transparent);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 45%);
+    flex-shrink: 0;
+}
+
+.label {
+    font-size: 0.9rem;
+    opacity: 0.72;
+    font-family: "Playball", "仓耳逍遥行书";
+    letter-spacing: 0.02em;
+}
+
+.glass-tabs {
+    --qg-accent: var(--theme-color);
     position: relative;
+    width: 100%;
+    height: 56px;
+    padding: 6px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: stretch;
+    border-radius: 999px;
+}
+
+.glass-tab {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-color);
+    font: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: pan-y pinch-zoom;
+}
+
+.tab-icon {
+    flex-shrink: 0;
+    color: var(--theme-color);
+}
+
+.tab-text {
     overflow: hidden;
-    will-change: transform;
-
-    .icon-wrapper {
-        flex-shrink: 0;
-    }
-
-    .icon-circle {
-        width: 48px;
-        height: 48px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: color-mix(in srgb, var(--theme-color) 15%, transparent);
-        will-change: transform;
-
-        .switcher-icon {
-            width: 26px;
-            height: 26px;
-            color: var(--theme-color);
-        }
-    }
-
-    .switcher-text {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        gap: 0.25rem;
-
-        .label {
-            font-size: 0.85rem;
-            opacity: 0.7;
-            font-family: "Playball";
-        }
-
-        .value {
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: var(--text-color);
-        }
-    }
-
-    .arrow {
-        flex-shrink: 0;
-        color: var(--theme-color);
-        opacity: 0.6;
-        will-change: transform;
-    }
-
-    .shine-effect {
-        position: absolute;
-        top: 0;
-        left: -100%;
-        width: 100%;
-        height: 100%;
-        pointer-events: none;
-        background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--theme-color) 10%, transparent), transparent);
-    }
+    text-overflow: ellipsis;
 }
 
 @media screen and (max-width: 768px) {
-    .switcher {
-        padding: 0.85rem 1rem;
-        gap: 0.85rem;
+    .glass-tabs {
+        height: 56px;
+    }
 
-        .icon-circle {
-            width: 42px;
-            height: 42px;
+    .glass-tab {
+        font-size: 0.86rem;
+        gap: 0.3rem;
+        padding: 0 0.5rem;
+    }
 
-            .switcher-icon {
-                width: 22px;
-                height: 22px;
-            }
-        }
-
-        .switcher-text {
-            .value {
-                font-size: 1.05rem;
-            }
-        }
+    .head-icon {
+        width: 1.75rem;
+        height: 1.75rem;
     }
 }
 </style>

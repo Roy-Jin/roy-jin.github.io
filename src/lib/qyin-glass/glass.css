@@ -1,0 +1,152 @@
+/*! Qyin Liquid Glass 3.0.1 | Copyright (c) 2026 Qyin24 | MIT */
+.qg-relative{position:relative}
+.qg-host{isolation:isolate;-webkit-tap-highlight-color:transparent}
+.qg-host:not(.qg-surface){overflow:visible}
+.qg-host.qg-button:not(.qg-bare){background:transparent;box-shadow:none}
+/* Avoid a second, stationary silhouette from the host's hover/active skin.
+   Retain border geometry, keyboard focus outline and forced-colour rendering. */
+@media (forced-colors:none){
+  .qg-host.qg-button.qg-lifted:not(:disabled):not([aria-disabled=true]){
+    background:transparent!important;
+    border-color:transparent!important;
+    box-shadow:none!important;
+  }
+}
+.qg-button>:where(svg,img,[data-qg-glyph]){translate:var(--qg-tx,0) var(--qg-ty,0);scale:var(--qg-scale,1);pointer-events:none}
+.qg-host .qg-lens{
+  z-index:-1;box-sizing:border-box;position:absolute;top:0;left:0;display:block;
+  margin:0;border:0;padding:0;pointer-events:none;user-select:none;overflow:hidden;
+  border-radius:var(--qg-radius,999px);transform-origin:50% 50%;
+  box-shadow:0 4px 14px #080e221e,0 1px 2px #03061317;
+  --qg-shine:.56;--qg-mask:1;--qg-heat:0;--qg-angle:145deg;--qg-hotx:50%;--qg-hoty:50%;
+}
+.qg-lens:not(.qg-rendered):where(:not(.qg-lite)){
+  -webkit-backdrop-filter:blur(var(--qg-blur,8px)) saturate(145%);
+  backdrop-filter:blur(var(--qg-blur,8px)) saturate(145%);
+  background:
+    radial-gradient(ellipse at var(--qg-hotx) var(--qg-hoty),rgb(255 255 255/calc(.35 * var(--qg-heat))),transparent 67%),
+    linear-gradient(var(--qg-angle),rgb(236 250 255/calc(.27 * var(--qg-shine))),transparent 38%,rgb(68 91 134/.045) 74%,rgb(202 229 255/calc(.19 * var(--qg-shine)))),
+    rgb(187 207 231/calc(.18 * var(--qg-mask) * var(--qg-shine)));
+  box-shadow:inset 0 1px 5px #f6ffff24,inset 0 -1px 3px #08122b22,0 4px 13px #080f251f;
+}
+.qg-lens:not(.qg-rendered):where(:not(.qg-lite))::after{
+  content:"";position:absolute;inset:0;padding:1.25px;border-radius:inherit;
+  background:linear-gradient(var(--qg-angle),white 5%,#efffff44 32%,#16203435 54%,#bedcff55 71%,white 95%);
+  opacity:var(--qg-shine);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.qg-host canvas.qg-optics{display:none;width:100%;height:100%;pointer-events:none}
+.qg-host .qg-rendered canvas.qg-optics{display:block}
+.qg-host:focus-visible,.qg-host:has(>input:focus-visible){outline:2px solid var(--qg-accent,currentColor);outline-offset:4px}
+@media(forced-colors:active){.qg-lens{outline:1px solid ButtonText}.qg-host canvas.qg-optics{visibility:hidden}}
+
+.qg-tabs{touch-action:pan-y pinch-zoom}
+.qg-host .qg-lens.qg-base{z-index:-3}
+.qg-host .qg-lens.qg-pill{z-index:-2}
+.qg-tabs .qg-ink{display:block;overflow:hidden;pointer-events:none;position:absolute;inset:0;z-index:1;user-select:none}
+.qg-tabs .qg-ink-item{position:absolute;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.qg-tabs .qg-ink-plane{display:block;position:absolute;inset:0;pointer-events:none}
+.qg-tabs .qg-ink-item{box-sizing:border-box}
+.qg-tabs:not(.qg-paused) .qg-label-source{-webkit-text-fill-color:transparent!important;text-shadow:none!important}
+.qg-tabs:not(.qg-paused) .qg-label-source>*{opacity:0!important;transition-property:none!important}
+.qg-tabs .qg-ink .qg-label-icon,.qg-tabs .qg-ink .qg-label-text{transform-origin:center;flex-shrink:0}
+.qg-tabs .qg-ink svg.qg-label-icon{transform-box:view-box}
+.qg-tabs .qg-ink .qg-label-text{min-width:0;flex-shrink:1}
+.qg-tabs .qg-ink .qg-label-text:where(span,b,small,strong,em){display:inline-block}
+.qg-tabs [data-qg-action]{position:relative;z-index:2}
+
+.qg-slider,.qg-switch{vertical-align:middle;display:inline-block;position:relative;height:var(--qg-height,44px);width:var(--qg-width,100%);cursor:pointer;touch-action:pan-y pinch-zoom;user-select:none;border-radius:999px}
+.qg-switch{height:var(--qg-height,34px);width:var(--qg-width,58px)}
+.qg-disabled{opacity:.55;cursor:default}
+.qg-host.qg-slider>input,.qg-host.qg-switch>input{position:absolute!important;left:0!important;top:0!important;width:100%!important;height:100%!important;margin:0!important;opacity:0!important;pointer-events:none!important}
+.qg-bar,.qg-fill{position:absolute;display:block;left:0;top:0;height:100%;width:100%;border-radius:999px;pointer-events:none}
+.qg-bar{background:var(--qg-track,#ffffff35);box-shadow:inset 0 1px 3px #08132720}
+.qg-fill{background:var(--qg-accent,#c7f9ef)}
+.qg-switch .qg-fill{display:none}
+.qg-slider .qg-bar{height:var(--qg-rail,6px);width:auto;left:var(--qg-pad);right:var(--qg-pad);top:50%;transform:translateY(-50%)}
+.qg-rtl .qg-fill{left:auto;right:0}
+.qg-host .qg-thumb{z-index:1}
+.qg-thumb:not(.qg-rendered){background-color:rgb(218 238 255/calc(.16 * var(--qg-mask)));outline:1px solid #ffffff4f;outline-offset:-1px}
+@media(forced-colors:active){.qg-bar{outline:1px solid ButtonText}.qg-thumb{outline:2px solid Highlight}}
+.qg-resting{position:absolute;top:50%;transform:translate(-50%,-50%);border-radius:100%;pointer-events:none;background:var(--qg-rest,currentColor);box-shadow:0 1px 3px #0b1a313b}
+.qg-host .qg-resting[hidden]{display:none}
+.qg-media-signal{display:block;position:fixed;top:0;left:0;visibility:hidden;pointer-events:none;contain:strict;overflow:hidden;border:0;margin:0;padding:0;width:1px;height:1px}
+@media(prefers-color-scheme:dark){.qg-media-signal{width:2px}}
+@media(prefers-reduced-motion:reduce){.qg-media-signal{height:2px}}
+
+.qg-host.qg-surface>.qg-light{
+  z-index:-1;position:absolute;inset:0;pointer-events:none;user-select:none;
+  opacity:0;transition:opacity .16s linear;
+  background:radial-gradient(94px circle at var(--qg-x) var(--qg-y),#ffffff24,transparent);
+}
+.qg-panel:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(12 23 46/calc(var(--qg-shade,.38) * var(--qg-mask)));
+}
+.qg-panel.qg-pale:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(247 250 255/calc(1.45 * var(--qg-shade,.4) * var(--qg-mask)));
+}
+@media(prefers-reduced-motion:reduce){.qg-surface>.qg-light{display:none}}
+@media(forced-colors:active){.qg-surface>.qg-light{display:none}}
+/* Avoid masked rings and inner shadows on the first light frame. */
+.qg-lens.qg-lite:not(.qg-rendered){
+  background-image:linear-gradient(var(--qg-angle),rgb(246 252 255/calc(.26 * var(--qg-shine))),transparent 55%);
+  background-color:rgb(214 236 250/calc(.18 * var(--qg-mask) * var(--qg-shine) + .30 * var(--qg-heat)));
+  outline:1px solid rgb(215 239 255/calc(.78 * var(--qg-shine) + .35 * var(--qg-heat)));outline-offset:-1px;
+}
+.qg-lens.qg-panel.qg-lite:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(12 23 46/calc(1.65 * var(--qg-shade,.38) * var(--qg-mask)));
+}
+.qg-lens.qg-panel.qg-pale.qg-lite:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(247 250 255/calc(1.9 * var(--qg-shade,.4) * var(--qg-mask)));
+}
+/* A paused lens can still carry its pre-rotation size. Keep it out of scroll bounds. */
+.qg-host.qg-paused>:is(.qg-lens,.qg-light,.qg-ink){display:none}
+
+.qg-read{position:absolute;pointer-events:none;border-radius:12px;background:var(--qg-under);
+  box-shadow:0 0 22px 12px var(--qg-under);filter:blur(8px);transition:background-color .16s,box-shadow .16s}
+@media(prefers-reduced-motion:reduce){.qg-read{transition:none}}
+@media(forced-colors:active){.qg-read{display:none}}
+.qg-lens.qg-clear:not(.qg-rendered):not(.qg-lite){
+  -webkit-backdrop-filter:blur(var(--qg-blur)) saturate(calc(1.45 - .45 * var(--qg-clear)));
+  backdrop-filter:blur(var(--qg-blur)) saturate(calc(1.45 - .45 * var(--qg-clear)));
+}
+.qg-lens.qg-clear:not(.qg-rendered){
+  background:rgb(210 225 240/calc(.16 * var(--qg-mask) * (1 - .9 * var(--qg-clear))));
+}
+.qg-lens.qg-clear.qg-panel:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(12 23 46/calc(var(--qg-shade) * var(--qg-mask) * (1 - .94 * var(--qg-clear))));
+}
+.qg-lens.qg-clear.qg-panel.qg-pale:not(.qg-rendered):not(.qg-fixed){
+  background-color:rgb(247 250 255/calc(var(--qg-shade) * var(--qg-mask) * (1 - .94 * var(--qg-clear))));
+}
+
+/* A surface moves only opt-in decoration, never a scroll area or a field. */
+.qg-surface{--qg-content-x:0px;--qg-content-y:0px}
+.qg-surface>[data-qg-content]:not(:is(button,input,textarea,select,a,[contenteditable],.qg-host)){
+  translate:var(--qg-content-x) var(--qg-content-y)
+}
+
+@media (forced-colors:none){
+  .qg-button.qg-isolate-press:not(:disabled):not([aria-disabled=true]):is(:hover,:active,.qg-lifted){
+    background:transparent!important;box-shadow:none!important;border-color:transparent!important;
+    transform:none!important;scale:none!important;transition:none!important
+  }
+  .qg-button.qg-isolate-press:not(:disabled):not([aria-disabled=true])::before,
+  .qg-button.qg-isolate-press:not(:disabled):not([aria-disabled=true])::after{display:none!important}
+}
+
+/* One bounded local blur for the whole strip, including when live frames expire. */
+@media (forced-colors:none){
+  .qg-lens.qg-base.qg-lite:not(.qg-rendered){
+    --qg-base-alpha:.56;
+    background-color:rgb(var(--qg-base-tint) / calc(var(--qg-base-alpha) * var(--qg-base-weight)));
+  }
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    .qg-lens.qg-base.qg-lite:not(.qg-rendered){
+      --qg-base-alpha:.18;
+      -webkit-backdrop-filter:blur(var(--qg-base-blur));
+      backdrop-filter:blur(var(--qg-base-blur));
+    }
+  }
+}

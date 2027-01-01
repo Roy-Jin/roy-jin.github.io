@@ -106,6 +106,7 @@ export const useEnv = defineStore("env", {
         },
         music: {
             apis: [
+                // "https://musicapi.qijieya.cn/meting/",
                 "https://api.qijieya.cn/meting/",
                 "https://api.injahow.cn/meting/",
                 "https://api.moeyao.cn/meting/",

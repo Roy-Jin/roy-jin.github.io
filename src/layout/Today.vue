@@ -1,5 +1,5 @@
 <template>
-    <div class="today-section">
+    <div class="today-section" ref="sectionRef">
         <div id="date">
             <p class="time">
                 <span class="num">
@@ -32,9 +32,14 @@ import { Counter } from '@/components/Today';
 import { useI18n } from 'vue-i18n';
 import { useGlobal } from '@/stores/global';
 import { TextEllipsis } from '@/components/Libs';
+import { useGlassSurface } from '@/composables/useGlass';
+import { GLASS_FROST } from '@/lib/glass/presets';
 
 const { t, locale } = useI18n();
 const global = useGlobal();
+const sectionRef = ref<HTMLDivElement | null>(null);
+
+useGlassSurface(sectionRef, GLASS_FROST);
 
 const displayText = computed(() => {
     if (locale.value === 'en' && global.sayings.text_en) {
@@ -86,13 +91,13 @@ onUnmounted(() => {
 <style scoped>
 .today-section {
     width: 100%;
-    padding: 1rem;
-    border-radius: 15px;
+    padding: 1.1rem 1.25rem;
+    border-radius: var(--glass-radius-md, 16px);
     display: flex;
     justify-content: center;
     flex-direction: column;
-    background: radial-gradient(ellipse at 33% 25%, var(--theme-color), transparent);
-    backdrop-filter: var(--filter-blur);
+    position: relative;
+    color: var(--text-color);
 }
 
 #date {

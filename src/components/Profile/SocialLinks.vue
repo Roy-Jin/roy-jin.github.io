@@ -1,9 +1,7 @@
 <template>
     <div class="social-links">
-        <div v-for="link in socialLinks" :key="link.name" @click="handleClick(link.href)"
-            :style="{ '--link-color': link.color }" class="link cursor-target" :target-title="link.name">
-            <Icon :icon="link.icon" :fill="link.color" />
-        </div>
+        <SocialLinkButton v-for="link in socialLinks" :key="link.name" :name="link.name" :href="link.href"
+            :color="link.color" :icon="link.icon" @select="handleClick" />
     </div>
     <ConfirmDialog v-model:show="dialogShow" @confirm="onDialogConfirm" close-on-click-overlay
         @update:show="isQrShow = false">
@@ -11,15 +9,19 @@
         {{ t('tips.openLink.message') }}
         <div v-if="isQrShow">
             <QR :value="pendingUrl" @dblclick="isQrShow = false" :target-title="t('tips.qr.dbcHide')" />
-            <div class="w-full h-6 flex items-center justify-center" @click="isQrShow = false">
-                <XIcon class="cursor-target" strokeWidth="5px" :target-title="t('tips.qr.hide')" />
+            <div class="w-full h-8 flex items-center justify-center">
+                <button type="button" class="icon-action-btn cursor-target" :aria-label="t('tips.qr.hide')"
+                    :target-title="t('tips.qr.hide')" @click="isQrShow = false">
+                    <XIcon :size="18" stroke-width="3" />
+                </button>
             </div>
         </div>
         <div v-else class="flex items-center justify-center gap-2 mt-5">
             <TextEllipsis :max-lines="1" :text="pendingUrl" />
-            <div class="w-6 h-6 cursor-target" :target-title="t('tips.qr.show')">
-                <QrCodeIcon @click="isQrShow = true" />
-            </div>
+            <button type="button" class="icon-action-btn cursor-target" :aria-label="t('tips.qr.show')"
+                :target-title="t('tips.qr.show')" @click="isQrShow = true">
+                <QrCodeIcon :size="18" />
+            </button>
         </div>
     </ConfirmDialog>
 </template>
@@ -27,9 +29,10 @@
 <script setup lang='ts'>
 import { computed, ref } from 'vue';
 import { useEnv } from '@/stores/env';
-import { Icon, ConfirmDialog, QR, TextEllipsis } from '@/components/Libs';
+import { ConfirmDialog, QR, TextEllipsis } from '@/components/Libs';
 import { useI18n } from 'vue-i18n';
 import { QrCodeIcon, XIcon } from '@lucide/vue';
+import SocialLinkButton from './SocialLinkButton.vue';
 
 const { t } = useI18n();
 const env = useEnv();
@@ -69,32 +72,5 @@ const onDialogConfirm = () => {
     flex-direction: row;
     align-items: center;
     justify-content: space-evenly;
-}
-
-.link {
-    height: 48px;
-    width: 48px;
-    padding: 8px;
-    display: flex;
-    border-radius: 10px;
-    align-items: center;
-    text-decoration: none;
-    justify-content: center;
-    background-color: color-mix(in srgb, var(--link-color) 20%, transparent);
-    color: color-mix(in srgb, var(--theme-color) 85%, transparent);
-    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    border: 2px solid transparent;
-    backdrop-filter: var(--filter-blur);
-    will-change: transform;
-
-    &:hover {
-        background-color: color-mix(in srgb, var(--link-color) 30%, transparent);
-        border-color: color-mix(in srgb, var(--link-color) 40%, transparent);
-        box-shadow: 0 4px 12px color-mix(in srgb, var(--link-color) 20%, transparent);
-    }
-
-    &:active {
-        transform: scale(0.95) translateZ(0);
-    }
 }
 </style>

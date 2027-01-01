@@ -15,6 +15,29 @@
     --transition: 0.3s ease;
     --filter-blur: blur(20px);
 
+    /* 层级 */
+    --z-backdrop: 0;
+    --z-content: 1;
+    --z-menu-overlay: 76;
+    --z-menu: 77;
+    --z-header: 88;
+    --z-loading: 99;
+    --z-popup: 2000;
+    --z-dialog: 3000;
+    --z-cursor: 9999;
+
+    /* 液态玻璃：材质 / 圆角 / 动效 */
+    --glass-crystal-material: 0;
+    --glass-frost-material: 0.72;
+    --glass-radius-sm: 10px;
+    --glass-radius-md: 16px;
+    --glass-radius-lg: 2rem;
+    --glass-duration-fast: 0.18s;
+    --glass-duration-base: 0.3s;
+    --glass-duration-slow: 0.6s;
+    --glass-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --glass-ease-glass: cubic-bezier(0.25, 0.8, 0.25, 1);
+
     margin: 0;
     padding: 0;
     user-select: none;
@@ -78,15 +101,78 @@ body {
     background-color: var(--main-bg);
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation: none;
+/* 运行库降档到 light / 背景取样暂不可用时，为面板和按钮提供完整的水晶回退外观，
+   避免 clarity=1 的 qg-lite 默认样式近乎透明、轮廓断裂。 */
+.qg-host .qg-lens:is(.qg-panel, .qg-button).qg-lite:not(.qg-rendered) {
+    outline: none !important;
+    background-image:
+        linear-gradient(145deg,
+            rgb(244 251 255 / 44%),
+            rgb(255 255 255 / 18%) 48%,
+            rgb(198 224 240 / 30%)) !important;
+    background-color: rgb(214 232 242 / 30%) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    backdrop-filter: blur(14px) saturate(135%);
+    box-shadow:
+        inset 0 0 0 1px rgb(230 245 255 / 56%),
+        inset 0 1px 1px rgb(255 255 255 / 52%),
+        inset 0 -1px 2px rgb(10 20 40 / 16%),
+        0 4px 14px rgb(8 14 32 / 20%) !important;
 }
 
-::view-transition-old(root) {
-    opacity: 0.8;
+.qg-host .qg-lens.qg-panel.qg-pale.qg-lite:not(.qg-rendered) {
+    background-image:
+        linear-gradient(145deg,
+            rgb(255 255 255 / 56%),
+            rgb(255 255 255 / 20%) 48%,
+            rgb(210 235 255 / 34%)) !important;
+    background-color: rgb(247 251 255 / 32%) !important;
 }
 
-::view-transition-new(root) {
-    background: var(--theme-color);
+[data-theme="dark"] .qg-host .qg-lens:is(.qg-panel, .qg-button).qg-lite:not(.qg-rendered) {
+    background-image:
+        linear-gradient(145deg,
+            rgb(235 250 255 / 30%),
+            rgb(180 204 232 / 14%) 48%,
+            rgb(140 180 228 / 24%)) !important;
+    background-color: rgb(34 44 62 / 46%) !important;
+    box-shadow:
+        inset 0 0 0 1px rgb(220 242 255 / 46%),
+        inset 0 1px 1px rgb(255 255 255 / 32%),
+        inset 0 -1px 2px rgb(4 8 20 / 40%),
+        0 6px 18px rgb(2 6 16 / 36%) !important;
+}
+
+[data-theme="dark"] .qg-host .qg-lens.qg-panel.qg-pale.qg-lite:not(.qg-rendered) {
+    background-image:
+        linear-gradient(145deg,
+            rgb(255 255 255 / 56%),
+            rgb(255 255 255 / 20%) 48%,
+            rgb(210 235 255 / 34%)) !important;
+    background-color: rgb(247 251 255 / 32%) !important;
+}
+
+/* 通用图标动作按钮（弹窗等处的二维码显示/隐藏等） */
+.icon-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-color);
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+
+    &:hover {
+        background: color-mix(in srgb, var(--text-color) 12%, transparent);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--theme-color);
+        outline-offset: 2px;
+    }
 }

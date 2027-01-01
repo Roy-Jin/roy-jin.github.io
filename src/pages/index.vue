@@ -1,5 +1,4 @@
 <template>
-    <AudioVisualizer />
     <Scrollable ref="scrollRef" :style="{ overflow: 'unset' }">
         <div class="wrapper">
             <Profile />
@@ -19,7 +18,6 @@ import {
     Profile,
     Today,
     Projects,
-    AudioVisualizer
 } from '@/layout';
 import { Scrollable } from '@/components/Libs';
 
